@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import ClientSites from './pages/client/ClientSites.jsx';
 import ClientInterventions from './pages/client/ClientInterventions.jsx';
 import TechHome from './pages/technician/TechHome.jsx';
+import TechSearch from './pages/technician/TechSearch.jsx';
 
 // Page d'accueil de chaque rôle
 function homePath(user) {
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/client/sites" element={<RoleRoute role="client"><ClientSites /></RoleRoute>} />
         <Route path="/client/interventions" element={<RoleRoute role="client"><ClientInterventions /></RoleRoute>} />
         <Route path="/technicien" element={<RoleRoute role="technicien"><TechHome /></RoleRoute>} />
+        <Route path="/technicien/recherche" element={<RoleRoute role="technicien"><TechSearch /></RoleRoute>} />
       </Route>
       <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>

@@ -101,4 +101,58 @@ async function getById(user, id) {
   return Intervention.findById(id).populate(DETAIL_POPULATE);
 }
 
-module.exports = { create, list, getById };
+// ---------------------------------------------------------------
+// Agrégation 1 : recherche par proximité
+// $geoNear doit TOUJOURS être la première étape du pipeline.
+// ---------------------------------------------------------------
+function nearbyPipeline(location, radiusKm, interventionId) {
+  // On ne cherche que les interventions encore à prendre en charge
+  // (les affectées, en cours et terminées sont donc exclues)
+  const query = { status: STATUS.OPEN };
+  if (interventionId) {
+    query._id = new mongoose.Types.ObjectId(interventionId);
+  }
+
+  return [
+    // 1. Interventions autour du technicien, triées de la plus proche à la plus loin
+    {
+      $geoNear: {
+        near: location,
+        key: 'location',
+        distanceField: 'distanceMeters',
+        maxDistance: radiusKm * 1000, // le rayon est en km, MongoDB attend des mètres
+        spherical: true,
+        query: query,
+      },
+    },
+    // 2. Maximum 5 résultats
+    { $limit: MAX_RESULTS },
+    // 3. On récupère le site et le secteur
+    { $lookup: { from: 'sites', localField: 'site', foreignField: '_id', as: 'siteDoc' } },
+    { $lookup: { from: 'secteurs', localField: 'sector', foreignField: '_id', as: 'sectorDoc' } },
+    { $unwind: '$siteDoc' },
+    { $unwind: '$sectorDoc' },
+    // 4. Seulement les informations utiles, avec la distance convertie en km.
+    // "location" sert uniquement à placer le marqueur sur la carte (pas d'adresse ni de client).
+    {
+      $project: {
+        _id: 0,
+        id: '$_id',
+        title: 1,
+        location: 1,
+        siteName: '$siteDoc.name',
+        sector: { code: '$sectorDoc.code', label: '$sectorDoc.label' },
+        distanceKm: { $round: [{ $divide: ['$distanceMeters', 1000] }, 2] },
+      },
+    },
+  ];
+}
+
+async function findNearby(technician, radiusParam) {
+  const radiusKm = checkRadius(radiusParam);
+  rules.assertTechnicianEligible(technician);
+
+  return Intervention.aggregate(nearbyPipeline(technician.location, radiusKm));
+}
+
+module.exports = { create, list, getById, findNearby, nearbyPipeline };

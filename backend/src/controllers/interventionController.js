@@ -11,9 +11,14 @@ const create = asyncHandler(async (req, res) => {
   res.status(201).json(intervention);
 });
 
+const nearby = asyncHandler(async (req, res) => {
+  const results = await interventionService.findNearby(req.user, req.query.rayon);
+  res.json(results);
+});
+
 const getOne = asyncHandler(async (req, res) => {
   const intervention = await interventionService.getById(req.user, req.params.id);
   res.json(intervention);
 });
 
-module.exports = { list, create, getOne };
+module.exports = { list, create, nearby, getOne };

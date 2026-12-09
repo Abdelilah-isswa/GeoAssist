@@ -4,6 +4,21 @@
 const ApiError = require('../utils/ApiError');
 const { STATUS, NOTE_MAX } = require('../utils/constants');
 
+// Un technicien peut chercher ou prendre une demande seulement s'il est
+// disponible, s'il a une position et s'il n'a aucune mission active.
+// Sinon : 403 (il n'a pas le droit de le faire dans son état actuel).
+function assertTechnicianEligible(technician) {
+  if (!technician.available) {
+    throw ApiError.forbidden('Technicien indisponible');
+  }
+  if (!technician.location) {
+    throw ApiError.forbidden('Aucune position enregistrée');
+  }
+  if (technician.activeIntervention) {
+    throw ApiError.forbidden('Une mission est déjà active');
+  }
+}
+
 // Seuls le client auteur et le technicien affecté participent à l'intervention
 function assertParticipant(user, intervention) {
   const isClientAuthor = String(intervention.client) === String(user._id);
@@ -15,5 +30,6 @@ function assertParticipant(user, intervention) {
 }
 
 module.exports = {
+  assertTechnicianEligible,
   assertParticipant,
 };
