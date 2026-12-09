@@ -34,6 +34,42 @@ function buildTakeChargeUpdate(technician, intervention, now) {
   };
 }
 
+// Statut suivant autorisé pour chaque statut actuel
+const NEXT_STATUS = {
+  affectee: STATUS.IN_PROGRESS,
+  en_cours: STATUS.DONE,
+};
+
+// Prépare un changement de statut (démarrer ou terminer)
+function buildStatusUpdate(technician, intervention, targetStatus, now) {
+  const date = now || new Date();
+
+  if (targetStatus !== STATUS.IN_PROGRESS && targetStatus !== STATUS.DONE) {
+    throw ApiError.badRequest('Statut cible invalide (en_cours ou terminee)');
+  }
+
+  // Seul le technicien affecté peut changer le statut
+  const assignedId = intervention.technician ? String(intervention.technician) : null;
+  if (assignedId !== String(technician._id)) {
+    throw ApiError.forbidden('Seul le technicien affecté peut modifier le statut');
+  }
+
+  // Exemple : passer de "affectee" à "terminee" directement est interdit
+  if (NEXT_STATUS[intervention.status] !== targetStatus) {
+    throw ApiError.conflict('Transition invalide : ' + intervention.status + ' -> ' + targetStatus);
+  }
+
+  const fieldsToSet = { status: targetStatus };
+  if (targetStatus === STATUS.DONE) {
+    fieldsToSet.closedAt = date; // la clôture enregistre sa date
+  }
+
+  return {
+    $set: fieldsToSet,
+    $push: { history: { status: targetStatus, actor: technician._id, date: date } },
+  };
+}
+
 // Seuls le client auteur et le technicien affecté participent à l'intervention
 function assertParticipant(user, intervention) {
   const isClientAuthor = String(intervention.client) === String(user._id);
@@ -47,5 +83,6 @@ function assertParticipant(user, intervention) {
 module.exports = {
   assertTechnicianEligible,
   buildTakeChargeUpdate,
+  buildStatusUpdate,
   assertParticipant,
 };

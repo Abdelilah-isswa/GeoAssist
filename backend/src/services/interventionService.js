@@ -199,4 +199,31 @@ async function takeCharge(technician, id, radiusParam) {
   return updated;
 }
 
-module.exports = { create, list, getById, findNearby, takeCharge, nearbyPipeline };
+// ---------------------------------------------------------------
+// Changer le statut (démarrer / terminer) : technicien affecté seulement
+// ---------------------------------------------------------------
+async function changeStatus(technician, id, targetStatus) {
+  const intervention = await findInterventionOrFail(id);
+
+  // Les règles vérifient la transition et préparent la mise à jour
+  const update = rules.buildStatusUpdate(technician, intervention, targetStatus);
+
+  // On filtre aussi sur le statut actuel : une transition ne peut pas être appliquée deux fois
+  const updated = await Intervention.findOneAndUpdate(
+    { _id: id, status: intervention.status, technician: technician._id },
+    update,
+    { new: true }
+  );
+  if (!updated) {
+    throw ApiError.conflict('Transition invalide');
+  }
+
+  // La clôture libère le technicien
+  if (targetStatus === STATUS.DONE) {
+    await User.updateOne({ _id: technician._id }, { activeIntervention: null });
+  }
+
+  return updated;
+}
+
+module.exports = { create, list, getById, findNearby, takeCharge, changeStatus, nearbyPipeline };
