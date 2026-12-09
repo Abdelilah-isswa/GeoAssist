@@ -1,0 +1,83 @@
+
+@startuml GeoAssist_Classes
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty methods
+
+enum Role {
+  client
+  technicien
+}
+enum Status {
+  a_prendre_en_charge
+  affectee
+  en_cours
+  terminee
+}
+
+class Point <<GeoJSON>> {
+  type : "Point"
+  coordinates : [longitude, latitude]
+}
+
+class User {
+  _id : ObjectId
+  name : String
+  email : String <<unique>>
+  password : String <<bcrypt>>
+  role : Role
+  available : Boolean
+  location : Point
+  locationUpdatedAt : Date
+  activeIntervention : ObjectId
+}
+
+class Sector <<collection secteurs>> {
+  _id : ObjectId
+  code : String <<unique, UPPERCASE>>
+  label : String
+  active : Boolean
+}
+
+class Site {
+  _id : ObjectId
+  name : String
+  address : String
+  location : Point <<2dsphere>>
+}
+
+class Intervention {
+  _id : ObjectId
+  title : String
+  description : String
+  location : Point <<2dsphere, copie du site>>
+  status : Status
+  createdAt : Date
+  closedAt : Date
+}
+
+class HistoryEntry <<embedded>> {
+  status : Status
+  date : Date
+}
+
+class Note <<embedded>> {
+  text : String [1..1000]
+  date : Date
+}
+
+User "1" -- "0..*" Site : possède (client)
+Sector "1" -- "0..*" Site : classe
+Site "1" -- "0..*" Intervention : concerne
+User "1" -- "0..*" Intervention : signale (client)
+User "0..1" -- "0..*" Intervention : affectée à (technician)
+Intervention "1" *-- "1..*" HistoryEntry : history
+Intervention "1" *-- "0..*" Note : notes
+HistoryEntry "0..*" --> "1" User : actor
+Note "0..*" --> "1" User : author
+User ..> Role
+Intervention ..> Status
+User *-- "0..1" Point
+Site *-- "1" Point
+
+@enduml

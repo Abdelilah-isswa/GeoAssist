@@ -1,0 +1,54 @@
+@startuml GeoAssist_UseCases
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle awesome
+
+actor "Client" as C
+actor "Technicien" as T
+actor "Utilisateur" as U
+C --|> U
+T --|> U
+
+rectangle "GeoAssist" {
+  usecase "US01 Se connecter / se déconnecter" as UC01
+  usecase "US02 Consulter secteurs actifs et sites" as UC02
+  usecase "US03 Créer un site localisé" as UC03
+  usecase "US04 Modifier nom / adresse d'un site" as UC04
+  usecase "US05 Signaler une panne" as UC05
+  usecase "US06 Retrouver et filtrer mes signalements" as UC06
+  usecase "US13 Consulter indicateurs par secteur" as UC13
+  usecase "US07 Enregistrer position\n(navigateur ou carte)" as UC07
+  usecase "Déclarer disponibilité" as UCD
+  usecase "US08 Rechercher demandes proches" as UC08
+  usecase "US09 Prendre en charge une demande" as UC09
+  usecase "US10 Démarrer / terminer une mission" as UC10
+  usecase "US11 Ajouter une note" as UC11
+  usecase "US12 Consulter l'historique" as UC12
+  usecase "Vérifier éligibilité\n(disponible, positionné, libre)" as UCE
+  usecase "Vérifier le rayon ($geoNear)" as UCR
+  usecase "Saisir la position sur la carte" as UCM
+}
+
+U --> UC01
+U --> UC11
+U --> UC12
+C --> UC02
+C --> UC03
+C --> UC04
+C --> UC05
+C --> UC06
+C --> UC13
+T --> UC07
+T --> UCD
+T --> UC08
+T --> UC09
+T --> UC10
+
+UC08 .> UCE : <<include>>
+UC09 .> UCE : <<include>>
+UC09 .> UCR : <<include>>
+UC07 <. UCM : <<extend>>\n(refus du navigateur)
+UC05 .> UC02 : <<include>>
+note right of UC11 : Client auteur ou\ntechnicien affecté,\ntant que l'intervention est ouverte
+@enduml
