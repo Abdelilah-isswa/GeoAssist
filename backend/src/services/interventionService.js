@@ -18,6 +18,17 @@ const DETAIL_POPULATE = [
   { path: 'notes.author', select: 'name role' },
 ];
 
+// Cherche une intervention par id : 404 si l'id est invalide ou si elle n'existe pas.
+// (utilisée par toutes les fonctions qui travaillent sur UNE intervention)
+async function findInterventionOrFail(id) {
+  checkId(id, 'Intervention');
+  const intervention = await Intervention.findById(id);
+  if (!intervention) {
+    throw ApiError.notFound('Intervention introuvable');
+  }
+  return intervention;
+}
+
 // ---------------------------------------------------------------
 // Créer une intervention (client)
 // ---------------------------------------------------------------
@@ -49,4 +60,45 @@ async function create(client, body) {
   });
 }
 
-module.exports = { create };
+// ---------------------------------------------------------------
+// Lister : le client voit ses interventions, le technicien ses missions
+// ---------------------------------------------------------------
+function list(user, query) {
+  const filter = {};
+  if (user.role === ROLES.CLIENT) {
+    filter.client = user._id;
+  } else {
+    filter.technician = user._id;
+  }
+
+  if (query.status) {
+    if (!Object.values(STATUS).includes(query.status)) {
+      throw ApiError.badRequest('Statut invalide');
+    }
+    filter.status = query.status;
+  }
+  if (query.sector) {
+    if (!isValidId(query.sector)) {
+      throw ApiError.badRequest('Secteur invalide');
+    }
+    filter.sector = query.sector;
+  }
+
+  return Intervention.find(filter)
+    .select('-history -notes')
+    .populate('site', 'name address')
+    .populate('sector', 'code label')
+    .sort({ createdAt: -1 });
+}
+
+// ---------------------------------------------------------------
+// Détail : seulement le client auteur ou le technicien affecté
+// ---------------------------------------------------------------
+async function getById(user, id) {
+  const intervention = await findInterventionOrFail(id);
+  rules.assertParticipant(user, intervention);
+
+  return Intervention.findById(id).populate(DETAIL_POPULATE);
+}
+
+module.exports = { create, list, getById };

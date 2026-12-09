@@ -22,7 +22,10 @@ router.get('/sites', authenticate, onlyClient, siteController.list);
 router.post('/sites', authenticate, onlyClient, siteController.create);
 router.patch('/sites/:id', authenticate, onlyClient, siteController.update);
 
+// Interventions
+router.get('/interventions', authenticate, interventionController.list);
 router.post('/interventions', authenticate, onlyClient, interventionController.create);
+router.get('/interventions/:id', authenticate, interventionController.getOne);
 
 
 

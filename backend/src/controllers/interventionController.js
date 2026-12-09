@@ -1,9 +1,19 @@
 const interventionService = require('../services/interventionService');
 const asyncHandler = require('../utils/asyncHandler');
 
+const list = asyncHandler(async (req, res) => {
+  const interventions = await interventionService.list(req.user, req.query);
+  res.json(interventions);
+});
+
 const create = asyncHandler(async (req, res) => {
   const intervention = await interventionService.create(req.user, req.body);
   res.status(201).json(intervention);
 });
 
-module.exports = { create };
+const getOne = asyncHandler(async (req, res) => {
+  const intervention = await interventionService.getById(req.user, req.params.id);
+  res.json(intervention);
+});
+
+module.exports = { list, create, getOne };
