@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; }
+.topbar { display: flex; align-items: center; gap: 1rem; padding: .6rem 1.2rem; background: #12344d; color: #fff; }
+.topbar nav { display: flex; gap: .8rem; margin-left: 1rem; }
+.topbar a { color: #bcd; text-decoration: none; padding: .2rem .4rem; border-radius: 4px; }
+.topbar a.active { color: #fff; background: #ffffff22; }
+.spacer { flex: 1; }
+.container { max-width: 1200px; margin: 1.2rem auto; padding: 0 1rem; }
+.card { background: #fff; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; box-shadow: 0 1px 3px #0001; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } .topbar { flex-wrap: wrap; } }
+label { display: block; margin-bottom: .6rem; font-size: .9rem; }
+input, select, textarea { display: block; width: 100%; padding: .45rem; margin-top: .2rem; border: 1px solid #c5ced6; border-radius: 4px; font: inherit; }
+button { padding: .45rem .9rem; border: 0; border-radius: 4px; background: #0b7285; color: #fff; cursor: pointer; font: inherit; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.ghost { background: transparent; color: #0b7285; border: 1px solid #0b7285; }
+.muted { color: #6b7a88; } .small { font-size: .8rem; } .empty { text-align: center; padding: 1rem; }
+.alert { padding: .5rem .8rem; border-radius: 4px; } .alert.error { background: #fde8e8; color: #9b1c1c; } .alert.ok { background: #e3f6e8; color: #1d6b34; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid #eef1f4; }
+.row input { margin: 0; }
+.filters { display: flex; gap: .8rem; align-items: flex-end; margin-bottom: .8rem; }
+.filters select, .filters input { width: auto; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #eef1f4; }
+.badge { font-size: .75rem; padding: .15rem .5rem; border-radius: 99px; background: #e2e8f0; vertical-align: middle; }
+.badge.a_prendre_en_charge { background: #fff3bf; } .badge.affectee { background: #d0ebff; } .badge.en_cours { background: #ffe8cc; } .badge.terminee { background: #d3f9d8; }
+.map { width: 100%; border-radius: 6px; z-index: 0; }
+.tech-marker { filter: hue-rotate(150deg); }
+.log { padding: .4rem 0 .4rem .6rem; border-left: 3px solid #cbd5e1; margin-bottom: .4rem; } .log.note { border-color: #0b7285; }
+.login { max-width: 380px; margin: 8vh auto; }
+hr { border: 0; border-top: 1px solid #eef1f4; margin: 1rem 0; }
