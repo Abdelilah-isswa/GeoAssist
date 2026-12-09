@@ -11,4 +11,9 @@ const create = asyncHandler(async (req, res) => {
   res.status(201).json(site);
 });
 
-module.exports = { list, create };
+const update = asyncHandler(async (req, res) => {
+  const site = await siteService.update(req.user, req.params.id, req.body);
+  res.json(site);
+});
+
+module.exports = { list, create, update };

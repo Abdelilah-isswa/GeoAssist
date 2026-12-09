@@ -19,6 +19,7 @@ router.get('/secteurs', authenticate, onlyClient, sectorController.list);
 // Sites
 router.get('/sites', authenticate, onlyClient, siteController.list);
 router.post('/sites', authenticate, onlyClient, siteController.create);
+router.patch('/sites/:id', authenticate, onlyClient, siteController.update);
 
 
 

@@ -38,4 +38,40 @@ async function create(client, body) {
   });
 }
 
-module.exports = { listForClient, create };
+async function update(client, siteId, body) {
+  checkId(siteId, 'Site');
+
+  // On cherche le site parmi les sites du client : un site d'un autre client = 404
+  const site = await Site.findOne({ _id: siteId, client: client._id });
+  if (!site) {
+    throw ApiError.notFound('Site introuvable');
+  }
+
+  if (body.name !== undefined) {
+    site.name = checkText(body.name, 'Nom', 1, 120);
+  }
+  if (body.address !== undefined) {
+    site.address = checkText(body.address, 'Adresse', 1, 250);
+  }
+
+  // Le point et le secteur ne changent plus après le premier signalement
+  const wantsToChangeLocation = body.location !== undefined || body.sector !== undefined;
+  if (wantsToChangeLocation) {
+    const hasIntervention = await Intervention.exists({ site: site._id });
+    if (hasIntervention) {
+      throw ApiError.conflict('Le point et le secteur sont figés dès le premier signalement');
+    }
+    if (body.location !== undefined) {
+      site.location = checkPoint(body.location, 'location');
+    }
+    if (body.sector !== undefined) {
+      const sector = await getActiveSector(body.sector);
+      site.sector = sector._id;
+    }
+  }
+
+  await site.save();
+  return site;
+}
+
+module.exports = { listForClient, create, update };
