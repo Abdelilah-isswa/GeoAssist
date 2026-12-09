@@ -226,4 +226,19 @@ async function changeStatus(technician, id, targetStatus) {
   return updated;
 }
 
-module.exports = { create, list, getById, findNearby, takeCharge, changeStatus, nearbyPipeline };
+// ---------------------------------------------------------------
+// Ajouter une note
+// ---------------------------------------------------------------
+async function addNote(user, id, body) {
+  const intervention = await findInterventionOrFail(id);
+
+  rules.assertNoteAllowed(user, intervention, body.text);
+
+  const note = { text: body.text.trim(), author: user._id, date: new Date() };
+  intervention.notes.push(note);
+  await intervention.save();
+
+  return intervention.notes[intervention.notes.length - 1];
+}
+
+module.exports = { create, list, getById, findNearby, takeCharge, changeStatus, addNote, nearbyPipeline };

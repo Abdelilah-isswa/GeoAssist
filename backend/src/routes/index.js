@@ -31,6 +31,7 @@ router.get('/interventions/proches', authenticate, onlyTechnician, interventionC
 router.get('/interventions/:id', authenticate, interventionController.getOne);
 router.patch('/interventions/:id/prise-en-charge', authenticate, onlyTechnician, interventionController.takeCharge);
 router.patch('/interventions/:id/statut', authenticate, onlyTechnician, interventionController.changeStatus);
+router.post('/interventions/:id/notes', authenticate, interventionController.addNote);
 
 // Technicien
 router.patch('/techniciens/me/position', authenticate, onlyTechnician, technicianController.updatePosition);

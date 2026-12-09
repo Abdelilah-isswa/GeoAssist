@@ -80,9 +80,22 @@ function assertParticipant(user, intervention) {
   }
 }
 
+// Une note est possible seulement pour un participant, avant la clôture, avec 1 à 1000 caractères
+function assertNoteAllowed(user, intervention, text) {
+  assertParticipant(user, intervention);
+
+  if (intervention.status === STATUS.DONE) {
+    throw ApiError.conflict('Intervention clôturée : notes impossibles');
+  }
+  if (typeof text !== 'string' || text.trim().length < 1 || text.trim().length > NOTE_MAX) {
+    throw ApiError.badRequest('La note doit contenir entre 1 et ' + NOTE_MAX + ' caractères');
+  }
+}
+
 module.exports = {
   assertTechnicianEligible,
   buildTakeChargeUpdate,
   buildStatusUpdate,
   assertParticipant,
+  assertNoteAllowed,
 };

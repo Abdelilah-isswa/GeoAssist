@@ -31,4 +31,9 @@ const changeStatus = asyncHandler(async (req, res) => {
   res.json(intervention);
 });
 
-module.exports = { list, create, nearby, getOne, takeCharge, changeStatus };
+const addNote = asyncHandler(async (req, res) => {
+  const note = await interventionService.addNote(req.user, req.params.id, req.body);
+  res.status(201).json(note);
+});
+
+module.exports = { list, create, nearby, getOne, takeCharge, changeStatus, addNote };
