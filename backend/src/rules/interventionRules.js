@@ -19,6 +19,21 @@ function assertTechnicianEligible(technician) {
   }
 }
 
+// Prépare la prise en charge : nouveau statut, technicien et entrée d'historique
+function buildTakeChargeUpdate(technician, intervention, now) {
+  const date = now || new Date();
+
+  assertTechnicianEligible(technician);
+  if (intervention.status !== STATUS.OPEN) {
+    throw ApiError.conflict("L'intervention n'est plus disponible");
+  }
+
+  return {
+    $set: { status: STATUS.ASSIGNED, technician: technician._id },
+    $push: { history: { status: STATUS.ASSIGNED, actor: technician._id, date: date } },
+  };
+}
+
 // Seuls le client auteur et le technicien affecté participent à l'intervention
 function assertParticipant(user, intervention) {
   const isClientAuthor = String(intervention.client) === String(user._id);
@@ -31,5 +46,6 @@ function assertParticipant(user, intervention) {
 
 module.exports = {
   assertTechnicianEligible,
+  buildTakeChargeUpdate,
   assertParticipant,
 };

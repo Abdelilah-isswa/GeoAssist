@@ -29,6 +29,7 @@ router.post('/interventions', authenticate, onlyClient, interventionController.c
 // /proches doit être déclarée AVANT /:id, sinon "proches" serait pris pour un id
 router.get('/interventions/proches', authenticate, onlyTechnician, interventionController.nearby);
 router.get('/interventions/:id', authenticate, interventionController.getOne);
+router.patch('/interventions/:id/prise-en-charge', authenticate, onlyTechnician, interventionController.takeCharge);
 
 // Technicien
 router.patch('/techniciens/me/position', authenticate, onlyTechnician, technicianController.updatePosition);

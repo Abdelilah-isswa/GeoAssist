@@ -155,4 +155,48 @@ async function findNearby(technician, radiusParam) {
   return Intervention.aggregate(nearbyPipeline(technician.location, radiusKm));
 }
 
-module.exports = { create, list, getById, findNearby, nearbyPipeline };
+// ---------------------------------------------------------------
+// Prise en charge par un technicien
+// ---------------------------------------------------------------
+async function takeCharge(technician, id, radiusParam) {
+  const radiusKm = checkRadius(radiusParam);
+
+  // Étape 1 : on relit le technicien et l'intervention (données à jour)
+  const tech = await User.findById(technician._id);
+  const intervention = await findInterventionOrFail(id);
+
+  // Étape 2 : les règles vérifient l'éligibilité et le statut, puis préparent la mise à jour
+  const update = rules.buildTakeChargeUpdate(tech, intervention);
+
+  // Étape 3 : on revérifie que l'intervention est bien dans le rayon
+  const found = await Intervention.aggregate(nearbyPipeline(tech.location, radiusKm, id));
+  if (found.length === 0) {
+    throw ApiError.conflict("L'intervention est hors du rayon indiqué");
+  }
+
+  // Étape 4 : on réserve le technicien (il ne doit avoir aucune mission active).
+  // Si deux requêtes arrivent en même temps, une seule passera ce filtre.
+  const reservedTech = await User.findOneAndUpdate(
+    { _id: tech._id, available: true, activeIntervention: null },
+    { activeIntervention: intervention._id }
+  );
+  if (!reservedTech) {
+    throw ApiError.forbidden('Technicien indisponible ou déjà occupé');
+  }
+
+  // Étape 5 : on affecte l'intervention, seulement si elle est TOUJOURS à prendre en charge
+  const updated = await Intervention.findOneAndUpdate(
+    { _id: id, status: STATUS.OPEN, technician: null },
+    update,
+    { new: true }
+  );
+  if (!updated) {
+    // Un autre technicien a été plus rapide : on libère notre technicien
+    await User.updateOne({ _id: tech._id }, { activeIntervention: null });
+    throw ApiError.conflict("L'intervention vient d'être prise par un autre technicien");
+  }
+
+  return updated;
+}
+
+module.exports = { create, list, getById, findNearby, takeCharge, nearbyPipeline };

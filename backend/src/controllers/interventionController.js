@@ -21,4 +21,9 @@ const getOne = asyncHandler(async (req, res) => {
   res.json(intervention);
 });
 
-module.exports = { list, create, nearby, getOne };
+const takeCharge = asyncHandler(async (req, res) => {
+  const intervention = await interventionService.takeCharge(req.user, req.params.id, req.body.rayon);
+  res.json(intervention);
+});
+
+module.exports = { list, create, nearby, getOne, takeCharge };
