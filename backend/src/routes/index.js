@@ -3,6 +3,8 @@ const { authenticate, requireRole } = require('../middlewares/auth');
 const { ROLES } = require('../utils/constants');
 
 const authController = require('../controllers/authController');
+const sectorController = require('../controllers/sectorController');
+const siteController = require('../controllers/siteController');
 
 const onlyClient = requireRole(ROLES.CLIENT);
 const onlyTechnician = requireRole(ROLES.TECHNICIAN);
@@ -11,7 +13,11 @@ const onlyTechnician = requireRole(ROLES.TECHNICIAN);
 router.post('/auth/login', authController.login);
 router.get('/auth/me', authenticate, authController.me);
 
+// Secteurs
+router.get('/secteurs', authenticate, onlyClient, sectorController.list);
 
+// Sites
+router.get('/sites', authenticate, onlyClient, siteController.list);
 
 
 
