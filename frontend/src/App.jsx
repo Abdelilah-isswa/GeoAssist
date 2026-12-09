@@ -1,0 +1,45 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth } from './context/AuthContext.jsx';
+import Layout from './components/Layout.jsx';
+import { Loading } from './components/Feedback.jsx';
+import Login from './pages/Login.jsx';
+
+// Page d'accueil de chaque rôle
+function homePath(user) {
+  return user.role === 'client' ? '/client/interventions' : '/technicien';
+}
+
+// Affiche la page seulement si l'utilisateur a le bon rôle
+function RoleRoute({ role, children }) {
+  const { user } = useAuth();
+  if (user.role !== role) {
+    return <Navigate to={homePath(user)} replace />;
+  }
+  return children;
+}
+
+export default function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <Loading />;
+  }
+
+  // Pas connecté : seule la page de connexion est accessible
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+      </Route>
+      <Route path="*" element={<Navigate to={homePath(user)} replace />} />
+    </Routes>
+  );
+}
