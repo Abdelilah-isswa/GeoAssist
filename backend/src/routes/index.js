@@ -5,6 +5,7 @@ const { ROLES } = require('../utils/constants');
 const authController = require('../controllers/authController');
 const sectorController = require('../controllers/sectorController');
 const siteController = require('../controllers/siteController');
+const interventionController = require('../controllers/interventionController');
 
 const onlyClient = requireRole(ROLES.CLIENT);
 const onlyTechnician = requireRole(ROLES.TECHNICIAN);
@@ -21,6 +22,7 @@ router.get('/sites', authenticate, onlyClient, siteController.list);
 router.post('/sites', authenticate, onlyClient, siteController.create);
 router.patch('/sites/:id', authenticate, onlyClient, siteController.update);
 
+router.post('/interventions', authenticate, onlyClient, interventionController.create);
 
 
 

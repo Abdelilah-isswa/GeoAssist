@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx';
 import { Loading } from './components/Feedback.jsx';
 import Login from './pages/Login.jsx';
 import ClientSites from './pages/client/ClientSites.jsx';
+import ClientInterventions from './pages/client/ClientInterventions.jsx';
 
 // Page d'accueil de chaque rôle
 function homePath(user) {
@@ -40,6 +41,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/client/sites" element={<RoleRoute role="client"><ClientSites /></RoleRoute>} />
+        <Route path="/client/interventions" element={<RoleRoute role="client"><ClientInterventions /></RoleRoute>} />
       </Route>
       <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>
