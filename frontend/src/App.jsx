@@ -3,6 +3,7 @@ import { useAuth } from './context/AuthContext.jsx';
 import Layout from './components/Layout.jsx';
 import { Loading } from './components/Feedback.jsx';
 import Login from './pages/Login.jsx';
+import ClientSites from './pages/client/ClientSites.jsx';
 
 // Page d'accueil de chaque rôle
 function homePath(user) {
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/client/sites" element={<RoleRoute role="client"><ClientSites /></RoleRoute>} />
       </Route>
       <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>

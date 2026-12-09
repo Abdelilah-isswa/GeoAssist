@@ -6,4 +6,9 @@ const list = asyncHandler(async (req, res) => {
   res.json(sites);
 });
 
-module.exports = { list };
+const create = asyncHandler(async (req, res) => {
+  const site = await siteService.create(req.user, req.body);
+  res.status(201).json(site);
+});
+
+module.exports = { list, create };
