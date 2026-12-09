@@ -7,6 +7,7 @@ const sectorController = require('../controllers/sectorController');
 const siteController = require('../controllers/siteController');
 const interventionController = require('../controllers/interventionController');
 const technicianController = require('../controllers/technicianController');
+const statsController = require('../controllers/statsController');
 
 const onlyClient = requireRole(ROLES.CLIENT);
 const onlyTechnician = requireRole(ROLES.TECHNICIAN);
@@ -37,5 +38,7 @@ router.post('/interventions/:id/notes', authenticate, interventionController.add
 router.patch('/techniciens/me/position', authenticate, onlyTechnician, technicianController.updatePosition);
 router.patch('/techniciens/me/disponibilite', authenticate, onlyTechnician, technicianController.updateAvailability);
 
+// Statistiques
+router.get('/statistiques/secteurs', authenticate, onlyClient, statsController.bySector);
 
 module.exports = router;

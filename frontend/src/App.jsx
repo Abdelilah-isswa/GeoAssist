@@ -5,6 +5,7 @@ import { Loading } from './components/Feedback.jsx';
 import Login from './pages/Login.jsx';
 import ClientSites from './pages/client/ClientSites.jsx';
 import ClientInterventions from './pages/client/ClientInterventions.jsx';
+import ClientStats from './pages/client/ClientStats.jsx';
 import TechHome from './pages/technician/TechHome.jsx';
 import TechSearch from './pages/technician/TechSearch.jsx';
 import TechMissions from './pages/technician/TechMissions.jsx';
@@ -46,6 +47,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/client/sites" element={<RoleRoute role="client"><ClientSites /></RoleRoute>} />
         <Route path="/client/interventions" element={<RoleRoute role="client"><ClientInterventions /></RoleRoute>} />
+        <Route path="/client/stats" element={<RoleRoute role="client"><ClientStats /></RoleRoute>} />
         <Route path="/technicien" element={<RoleRoute role="technicien"><TechHome /></RoleRoute>} />
         <Route path="/technicien/recherche" element={<RoleRoute role="technicien"><TechSearch /></RoleRoute>} />
         <Route path="/technicien/missions" element={<RoleRoute role="technicien"><TechMissions /></RoleRoute>} />
