@@ -8,6 +8,7 @@ import ClientInterventions from './pages/client/ClientInterventions.jsx';
 import TechHome from './pages/technician/TechHome.jsx';
 import TechSearch from './pages/technician/TechSearch.jsx';
 import TechMissions from './pages/technician/TechMissions.jsx';
+import InterventionDetail from './pages/InterventionDetail.jsx';
 
 // Page d'accueil de chaque rôle
 function homePath(user) {
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/technicien" element={<RoleRoute role="technicien"><TechHome /></RoleRoute>} />
         <Route path="/technicien/recherche" element={<RoleRoute role="technicien"><TechSearch /></RoleRoute>} />
         <Route path="/technicien/missions" element={<RoleRoute role="technicien"><TechMissions /></RoleRoute>} />
+        <Route path="/interventions/:id" element={<InterventionDetail />} />
       </Route>
       <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>
