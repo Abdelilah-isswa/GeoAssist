@@ -71,6 +71,12 @@ Toutes les positions sont des `Point` `{ "type": "Point", "coordinates": [longit
 
 La prise en charge : (1) revérifie éligibilité, statut et rayon ; (2) réserve le technicien de façon atomique (`findOneAndUpdate` sur `activeIntervention: null`) ; (3) passe l'intervention à `affectee` avec `findOneAndUpdate({ status: 'a_prendre_en_charge', technician: null })` — une seule requête concurrente aboutit, l'autre reçoit 409 et la réservation du technicien est annulée. La clôture libère le technicien. Une indisponibilité n'interrompt pas une mission en cours.
 
+## Documentation de l'API (Swagger / OpenAPI)
+
+Une fois le backend lancé, la documentation interactive est disponible sur **http://localhost:5000/api/docs** (Swagger UI). Le contrat OpenAPI 3.0 est dans `backend/src/docs/openapi.yaml` (aussi servi en JSON sur `/api/openapi.json`).
+
+Pour tester les routes protégées : `POST /auth/login` → copier le `token` → bouton **Authorize** → coller le token. Chaque route décrit ses paramètres, ses exemples de corps et tous ses codes de réponse (200/201, 400, 401, 403, 404, 409).
+
 ## Endpoints
 
 | Méthode | Route | Accès |
@@ -101,7 +107,7 @@ Depuis `tech1` (Casablanca) : rayon 3 km → 1 résultat (~1,7 km) ; 10 km → 3
 
 ## Dépendances externes
 
-Backend : express (HTTP), mongoose (ODM, schémas, index), bcryptjs (hachage), jsonwebtoken (JWT), cors, dotenv, jest (tests).
+Backend : express (HTTP), mongoose (ODM, schémas, index), bcryptjs (hachage), jsonwebtoken (JWT), cors, dotenv, swagger-ui-express et js-yaml (documentation Swagger), jest (tests).
 Frontend : react, react-router-dom (espaces Client / Technicien), leaflet + react-leaflet (cartes), vite (build). Tuiles OpenStreetMap.
 
 ## Livrables de gestion de projet (à produire de votre côté)
