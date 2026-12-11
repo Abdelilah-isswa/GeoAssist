@@ -1,0 +1,708 @@
+openapi: 3.0.3
+info:
+  title: GeoAssist API
+  version: 1.0.0
+  description: |
+    API REST de **GeoAssist** : signalement de pannes sur des sites géolocalisés, recherche des
+    interventions proches par un technicien (`$geoNear` + index `2dsphere`) et suivi jusqu'à la clôture.
+
+    **Authentification** : `POST /auth/login` retourne un JWT. Cliquez sur **Authorize** puis collez
+    le token (sans le mot « Bearer ») pour tester les routes protégées.
+
+    **Format GeoJSON** : toutes les positions sont `{ "type": "Point", "coordinates": [longitude, latitude] }`.
+
+    **Codes d'erreur**
+    - `400` données invalides · `401` non authentifié · `403` action interdite pour ce rôle ou cet état du technicien
+    - `404` ressource inexistante (ou appartenant à un autre client) · `409` conflit d'état (transition invalide, demande déjà prise)
+
+    Comptes de démonstration (mot de passe `Password123!`) : `client1@geoassist.test`, `client2@geoassist.test`,
+    `tech1@geoassist.test` (libre), `tech2@geoassist.test` (mission en cours), `tech3@geoassist.test` (mission affectée).
+servers:
+  - url: http://localhost:5000/api
+    description: Serveur local
+tags:
+  - name: Authentification
+  - name: Secteurs
+  - name: Sites
+  - name: Interventions
+  - name: Technicien
+  - name: Statistiques
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Authentification]
+      summary: Se connecter
+      description: Retourne un JWT et le profil du compte. Route publique.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { email: client1@geoassist.test, password: Password123! }
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [Authentification]
+      summary: Compte courant
+      description: Identité, rôle et profil du compte lié au token.
+      responses:
+        '200':
+          description: Profil du compte
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /secteurs:
+    get:
+      tags: [Secteurs]
+      summary: Catalogue des secteurs (client)
+      parameters:
+        - name: active
+          in: query
+          description: "`true` pour ne retourner que les secteurs actifs"
+          schema: { type: string, enum: ['true'] }
+      responses:
+        '200':
+          description: Liste triée par code
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Sector' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sites:
+    get:
+      tags: [Sites]
+      summary: Sites du client connecté
+      responses:
+        '200':
+          description: Uniquement les sites du compte connecté
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Site' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Sites]
+      summary: Créer un site localisé
+      description: Le secteur doit être **actif**. Le client est déduit du token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SiteInput' }
+      responses:
+        '201':
+          description: Site créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Site' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sites/{id}:
+    patch:
+      tags: [Sites]
+      summary: Modifier un site
+      description: |
+        `name` et `address` sont toujours modifiables. `location` et `sector` sont **figés dès le premier
+        signalement** (409).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SitePatch' }
+      responses:
+        '200':
+          description: Site mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Site' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /interventions:
+    get:
+      tags: [Interventions]
+      summary: Mes interventions (client) ou mes missions (technicien)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/Status' }
+        - name: sector
+          in: query
+          description: Identifiant du secteur
+          schema: { type: string, example: 665f1c2a9b1e8a0012a4c001 }
+      responses:
+        '200':
+          description: Liste sans historique ni notes, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/InterventionListItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Interventions]
+      summary: Signaler une panne (client)
+      description: |
+        Le serveur enregistre l'auteur, la date, le statut initial `a_prendre_en_charge`, une **copie de la
+        position du site** et la première entrée d'historique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InterventionInput' }
+      responses:
+        '201':
+          description: Intervention créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intervention' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /interventions/proches:
+    get:
+      tags: [Interventions]
+      summary: Rechercher les demandes proches (technicien)
+      description: |
+        Agrégation MongoDB : `$geoNear` (première étape, index `2dsphere`, `maxDistance` = rayon) →
+        `$limit 5` → `$lookup` site et secteur → `$project`. Seules les demandes `a_prendre_en_charge`
+        sont retournées, de la plus proche à la plus éloignée.
+
+        Le technicien doit être **disponible**, avoir une **position** et n'avoir **aucune mission active** (sinon 403).
+      parameters:
+        - name: rayon
+          in: query
+          required: true
+          description: Rayon de recherche en kilomètres (0,1 à 50)
+          schema: { type: number, minimum: 0.1, maximum: 50, example: 10 }
+      responses:
+        '200':
+          description: Jusqu'à 5 demandes, triées par distance croissante
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 5
+                items: { $ref: '#/components/schemas/NearbyResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /interventions/{id}:
+    get:
+      tags: [Interventions]
+      summary: Détail, notes et historique
+      description: Réservé au client auteur et au technicien affecté (sinon 403).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Intervention avec noms du site, du secteur, du client et du technicien
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterventionDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /interventions/{id}/prise-en-charge:
+    patch:
+      tags: [Interventions]
+      summary: Prendre en charge une demande (technicien)
+      description: |
+        Le serveur revérifie l'éligibilité, le statut et le **rayon**, réserve le technicien puis affecte
+        l'intervention avec des mises à jour atomiques : **une seule requête concurrente aboutit**.
+        L'identité vient du token.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rayon]
+              properties:
+                rayon:
+                  type: number
+                  minimum: 0.1
+                  maximum: 50
+                  description: Rayon (km) utilisé pour contrôler la proximité
+              example: { rayon: 10 }
+      responses:
+        '200':
+          description: Intervention passée à `affectee`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intervention' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /interventions/{id}/statut:
+    patch:
+      tags: [Interventions]
+      summary: Démarrer ou terminer une mission (technicien affecté)
+      description: |
+        Transitions autorisées : `affectee → en_cours → terminee`. Toute autre transition renvoie **409**
+        (par exemple clôturer une mission encore `affectee`). La clôture enregistre `closedAt` et libère le technicien.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [statut]
+              properties:
+                statut: { type: string, enum: [en_cours, terminee] }
+              example: { statut: en_cours }
+      responses:
+        '200':
+          description: Intervention mise à jour (statut et historique)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intervention' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /interventions/{id}/notes:
+    post:
+      tags: [Interventions]
+      summary: Ajouter une note
+      description: |
+        Client auteur ou technicien affecté. Texte de 1 à 1000 caractères, **avant la clôture** (409 après).
+        L'auteur et la date sont renseignés par le serveur.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 1000 }
+              example: { text: Pièce de rechange commandée. }
+      responses:
+        '201':
+          description: Note ajoutée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /techniciens/me/position:
+    patch:
+      tags: [Technicien]
+      summary: Enregistrer ma dernière position
+      description: Le point et l'horodatage (`locationUpdatedAt`, posé par le serveur) sont enregistrés ensemble.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [location]
+              properties:
+                location: { $ref: '#/components/schemas/Point' }
+      responses:
+        '200':
+          description: Profil du technicien mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /techniciens/me/disponibilite:
+    patch:
+      tags: [Technicien]
+      summary: Déclarer ma disponibilité
+      description: Un technicien démarre indisponible. Une indisponibilité n'interrompt pas une mission déjà prise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [available]
+              properties:
+                available: { type: boolean }
+              example: { available: true }
+      responses:
+        '200':
+          description: Profil du technicien mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /statistiques/secteurs:
+    get:
+      tags: [Statistiques]
+      summary: Indicateurs du client par secteur
+      description: |
+        Agrégation : `$match` (client + période de signalement) → `$addFields` (durée en minutes pour les
+        interventions terminées) → `$group` par secteur (`$sum`, `$avg`) → `$lookup` secteur → `$project`.
+        Les **secteurs inactifs** ayant des interventions sont inclus. `avgResolutionMinutes` vaut `null`
+        s'il n'y a aucune clôture.
+      parameters:
+        - name: from
+          in: query
+          description: Début de période (date ISO) sur la date de signalement
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: Fin de période (date ISO)
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Un objet par secteur
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SectorStats' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Identifiant MongoDB (24 caractères hexadécimaux)
+      schema: { type: string, example: 665f1c2a9b1e8a0012a4c101 }
+
+  responses:
+    BadRequest:
+      description: 400 - Données invalides
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { status: 400, message: Le rayon doit être compris entre 0,1 et 50 km } }
+    Unauthorized:
+      description: 401 - Token absent, invalide ou expiré
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { status: 401, message: Session expirée ou invalide } }
+    Forbidden:
+      description: 403 - Rôle non autorisé, accès refusé ou technicien non éligible
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { status: 403, message: Technicien indisponible } }
+    NotFound:
+      description: 404 - Ressource introuvable (ou appartenant à un autre client)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { status: 404, message: Site introuvable } }
+    Conflict:
+      description: 409 - Conflit avec l'état actuel de la ressource
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: { status: 409, message: 'Transition invalide : affectee -> terminee' } }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            status: { type: integer }
+            message: { type: string }
+
+    Status:
+      type: string
+      enum: [a_prendre_en_charge, affectee, en_cours, terminee]
+
+    Point:
+      type: object
+      description: GeoJSON Point. Ordre obligatoire **[longitude, latitude]**.
+      required: [type, coordinates]
+      properties:
+        type: { type: string, enum: [Point] }
+        coordinates:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: number }
+          description: "[longitude (-180..180), latitude (-90..90)]"
+      example: { type: Point, coordinates: [-7.5898, 33.5731] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    LoginResponse:
+      type: object
+      properties:
+        token: { type: string, description: JWT à envoyer dans Authorization Bearer }
+        user: { $ref: '#/components/schemas/User' }
+
+    User:
+      type: object
+      description: Le mot de passe n'est jamais retourné.
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [client, technicien] }
+        available: { type: boolean, description: Technicien seulement }
+        location: { $ref: '#/components/schemas/Point' }
+        locationUpdatedAt: { type: string, format: date-time }
+        activeIntervention: { type: string, nullable: true }
+
+    Sector:
+      type: object
+      properties:
+        _id: { type: string }
+        code: { type: string, example: CASA }
+        label: { type: string, example: Casablanca }
+        active: { type: boolean }
+
+    SectorRef:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        active: { type: boolean }
+
+    SiteInput:
+      type: object
+      required: [name, address, sector, location]
+      properties:
+        name: { type: string, maxLength: 120, example: Atelier Maarif }
+        address: { type: string, maxLength: 250, example: 'Bd Zerktouni, Casablanca' }
+        sector: { type: string, description: Identifiant d'un secteur actif }
+        location: { $ref: '#/components/schemas/Point' }
+
+    SitePatch:
+      type: object
+      properties:
+        name: { type: string, maxLength: 120 }
+        address: { type: string, maxLength: 250 }
+        sector: { type: string, description: Refusé (409) après le premier signalement }
+        location:
+          allOf: [{ $ref: '#/components/schemas/Point' }]
+          description: Refusé (409) après le premier signalement
+
+    Site:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        client: { type: string }
+        sector:
+          oneOf:
+            - type: string
+            - $ref: '#/components/schemas/SectorRef'
+        location: { $ref: '#/components/schemas/Point' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    InterventionInput:
+      type: object
+      required: [site, title, description]
+      properties:
+        site: { type: string, description: Identifiant d'un site du client connecté }
+        title: { type: string, maxLength: 120, example: Imprimante industrielle en panne }
+        description: { type: string, maxLength: 2000 }
+
+    HistoryEntry:
+      type: object
+      properties:
+        status: { $ref: '#/components/schemas/Status' }
+        actor:
+          description: Identifiant, ou {name, role} dans le détail
+          oneOf:
+            - type: string
+            - type: object
+              properties:
+                name: { type: string }
+                role: { type: string }
+        date: { type: string, format: date-time }
+
+    Note:
+      type: object
+      properties:
+        _id: { type: string }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+        author:
+          oneOf:
+            - type: string
+            - type: object
+              properties:
+                name: { type: string }
+                role: { type: string }
+        date: { type: string, format: date-time }
+
+    Intervention:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        client: { type: string }
+        site: { type: string }
+        sector: { type: string }
+        technician: { type: string, nullable: true }
+        location: { $ref: '#/components/schemas/Point' }
+        status: { $ref: '#/components/schemas/Status' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryEntry' }
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/Note' }
+
+    InterventionListItem:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        client: { type: string }
+        site:
+          type: object
+          properties:
+            _id: { type: string }
+            name: { type: string }
+            address: { type: string }
+        sector:
+          type: object
+          properties:
+            _id: { type: string }
+            code: { type: string }
+            label: { type: string }
+        technician: { type: string, nullable: true }
+        location: { $ref: '#/components/schemas/Point' }
+        status: { $ref: '#/components/schemas/Status' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+
+    InterventionDetail:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        client:
+          type: object
+          properties: { _id: { type: string }, name: { type: string } }
+        site:
+          type: object
+          properties:
+            _id: { type: string }
+            name: { type: string }
+            address: { type: string }
+        sector: { $ref: '#/components/schemas/SectorRef' }
+        technician:
+          type: object
+          nullable: true
+          properties: { _id: { type: string }, name: { type: string } }
+        location: { $ref: '#/components/schemas/Point' }
+        status: { $ref: '#/components/schemas/Status' }
+        createdAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryEntry' }
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/Note' }
+
+    NearbyResult:
+      type: object
+      description: Projection limitée (pas d'adresse ni de client avant la prise en charge).
+      properties:
+        id: { type: string }
+        title: { type: string }
+        location:
+          allOf: [{ $ref: '#/components/schemas/Point' }]
+          description: Position du site, uniquement pour afficher le marqueur
+        siteName: { type: string }
+        sector:
+          type: object
+          properties: { code: { type: string }, label: { type: string } }
+        distanceKm: { type: number, description: Distance à vol d'oiseau en km (2 décimales), example: 1.73 }
+
+    SectorStats:
+      type: object
+      properties:
+        sectorId: { type: string }
+        code: { type: string }
+        label: { type: string }
+        active: { type: boolean, description: Un secteur inactif apparaît s'il a des interventions }
+        total: { type: integer, example: 3 }
+        completed: { type: integer, example: 2 }
+        avgResolutionMinutes:
+          type: number
+          nullable: true
+          description: Moyenne en minutes sur les interventions terminées, `null` sans clôture
+          example: 60
